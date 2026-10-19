@@ -17,6 +17,7 @@
 - 后端：Node.js
 - 数据库：SQLite（待确认）
 - 前端：HTML / CSS / JavaScript（无框架）
+- 认证：注册 / 登录，JWT 令牌
 - 实时推送：WebSocket
 - 接口文档：OpenAPI 3（`openapi.yaml`），用 Swagger UI 在 `/docs` 展示
 
@@ -24,28 +25,37 @@
 
 ```
 net-monitor/
-├── README.md         项目说明（本文件）
-├── openapi.yaml      接口文档
-├── server/           后端代码
-├── public/           前端页面
-└── docs/             演讲材料、原理整理
+├── README.md            项目说明（本文件）
+├── openapi.yaml         接口文档（正式版本）
+├── server/              后端代码
+├── public/              前端页面
+└── docs/                演讲材料、原理整理
+    └── api-docs.html    接口文档离线预览
 ```
 
 ## 环境准备（第一次使用必读）
 
 1. 安装 Node.js（LTS 版本）：https://nodejs.org
+
    检查：`node -v`
+
 2. 安装 Git：https://git-scm.com
+
    检查：`git --version`
+
 3. 设置 Git 身份（要提交代码的人必须设置，名字和邮箱与 GitHub 账号一致）：
-```
+
+   ```
    git config --global user.name "你的名字"
    git config --global user.email "你的GitHub注册邮箱"
-```
+   ```
+
 4. 下载项目（项目文件夹路径不要有中文和空格，也不要放在 OneDrive 同步的文件夹里）：
-```
+
+   ```
    git clone https://github.com/Euterpe2005/net-monitor.git
-```
+   ```
+
    如果报错 `Failed to connect to github.com port 443`，是网络连不上 GitHub，请检查网络或代理后重试。
 
 ## 如何运行
@@ -57,6 +67,7 @@ net-monitor/
 - 只有 Eric 和 hzj 提交代码；其他成员的材料发给 Eric 放进 `docs/`
 - 每次提交都要更新本 README：对应模块的说明 + 更新日志
 - `openapi.yaml` 确定后，任何接口改动需 Eric 和 hzj 都同意
+- `openapi.yaml` 改动后，需要重新生成 `docs/api-docs.html`
 
 ## 模块说明
 
@@ -72,15 +83,28 @@ net-monitor/
 ```
 
 ### 接口文档 OpenAPI（负责人：Eric、hzj）
-（待填写）
+
+- 功能：定义前后端之间的所有接口（共 9 个），是前后端开发的共同依据
+- 文件：`openapi.yaml`（正式版本）、`docs/api-docs.html`（离线预览）
+- 依赖：无
+- 运行/测试：双击 `docs/api-docs.html` 用浏览器打开（需联网）；或把 `openapi.yaml` 内容粘贴到 https://editor.swagger.io
+- 说明：
+  - 除注册和登录外，所有接口都需要登录（请求头带 `Authorization: Bearer <令牌>`）
+  - 所有用户共用同一套监控目标
+  - WebSocket 实时推送不在此文档中，格式另行说明
+- 更新记录：
+  - 2026-10-19 — v0.1 草案，待 hzj 确认
 
 ### 后端接口与数据库（负责人：hzj）
+
 （待填写）
 
 ### 检测引擎（负责人：hzj）
+
 （待填写）
 
 ### 前端面板（负责人：Eric）
+
 （待填写）
 
 ## 更新日志
@@ -88,3 +112,4 @@ net-monitor/
 | 日期 | 成员 | 内容 |
 |---|---|---|
 | 2026-10-19 | Eric | 建立仓库、`.gitignore`、`.gitattributes`、README 骨架 |
+| 2026-10-19 | Eric | 新增 OpenAPI 草案 v0.1 和离线预览页 `docs/api-docs.html` |
