@@ -1,0 +1,7 @@
+# 所有文本文件统一用 LF 换行，避免 Windows/Mac 之间出现假改动
+* text=auto eol=lf
+
+# 图片是二进制文件，不做换行处理
+*.png binary
+*.jpg binary
+*.ico binary
