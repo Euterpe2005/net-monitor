@@ -60,7 +60,9 @@ net-monitor/
 
 ## 如何运行
 
-（待后端完成后补充：安装依赖、启动命令、访问地址）
+**只看前端（不需要后端）：** 直接双击 `public/index.html`，或在 VS Code 里用 Live Server 打开。页面会自动进入"模拟模式"，数据由浏览器模拟，演示账号 `eric` / `secret123`。
+
+**完整运行：** （待后端完成后补充：安装依赖、启动命令、访问地址）
 
 ## 协作规则
 
@@ -105,7 +107,46 @@ net-monitor/
 
 ### 前端面板（负责人：Eric）
 
-（待填写）
+- 功能：登录 / 注册、监控面板（目标卡片、告警条、汇总数字）、目标详情（分层诊断、延迟趋势图、检测历史）、添加 / 编辑 / 删除目标、立即检测、实时更新
+- 文件：
+  - `public/index.html` — 页面入口
+  - `public/css/style.css` — 样式（玻璃质感，配色和字体变量都在文件开头）
+  - `public/js/api.js` — 调用后端接口的唯一入口，每个函数对应 `openapi.yaml` 里的一个接口；负责 JWT 令牌和错误处理
+  - `public/js/app.js` — 页面逻辑：渲染、路由（`#/` 监控面板，`#/targets/5` 详情）、事件处理
+  - `public/js/mock.js` — 模拟后端，按 `openapi.yaml` 实现了全部 9 个接口，后端完成前用来单独测试前端
+- 依赖：无（纯 HTML / CSS / JavaScript，没有框架，不需要 npm install）
+- 运行/测试：
+  - 只有页面由后端提供时（端口 3000，`http://localhost:3000`）才连接真后端
+  - 其他打开方式都自动进入模拟模式：双击 `public/index.html`、用 VS Code Live Server 打开（端口 5500）等
+  - 网址加 `?mock` 可在 3000 端口也强制使用模拟模式；后端端口如果改了，修改 `api.js` 开头的 `BACKEND_PORT`
+  - 模拟模式里的故障演示：`localhost` 的 8082 端口 = 传输层故障；主机 `192.0.2.1` = 网络层故障
+- 安全：所有用户输入在显示前都经过转义（`esc()`），防止 XSS
+- 更新记录：
+  - 2026-10-20 — 第一版完成，模拟模式下全部功能可用，待接入后端
+
+### 前后端约定（hzj 写后端时请看）
+
+前端已经按下面的约定写好，后端照着实现就能直接对接：
+
+1. **静态页面**：后端把 `public/` 文件夹作为静态文件提供，访问 `http://localhost:3000/` 就打开 `public/index.html`
+2. **接口路径**：所有接口都在 `/api` 下（和 `openapi.yaml` 的 `servers` 一致），例如 `GET /api/targets`
+3. **接口文档**：`/docs` 显示 Swagger UI，读取仓库里的 `openapi.yaml`（顶栏"接口文档"链接到这里）
+4. **错误格式**：出错时返回 `{"error": "错误说明"}`，前端会直接把 `error` 显示给用户，所以请写成中文
+5. **添加 / 修改目标后立即检测一次**：`POST /targets` 和 `PUT /targets/{id}` 返回的 `latest` 最好已经有结果，否则卡片会显示"等待检测"
+6. **检测历史顺序**：`GET /targets/{id}/checks` 返回最新的在前
+7. **检测间隔**：每 30 秒自动检测一次所有目标（前端页面文字写的是 30 秒）
+
+#### WebSocket 推送格式
+
+- 地址：`ws://localhost:3000/ws?token=<JWT 令牌>`（浏览器的 WebSocket 不能自定义请求头，所以令牌放在网址参数里；令牌无效时直接关闭连接）
+- 服务器 → 浏览器，JSON 格式：
+
+| 消息 | 什么时候发 |
+|---|---|
+| `{"type": "check", "targetId": 1, "check": {...}}` | 每完成一次检测（定时或手动），`check` 的格式和 `openapi.yaml` 里的 `CheckResult` 完全一样 |
+| `{"type": "targets-changed"}` | 有人添加、修改或删除了目标，其他人的页面会重新加载列表 |
+
+- 前端断线后会自动重连，断线期间每 30 秒调用一次接口刷新，所以 WebSocket 暂时没做好也不影响使用
 
 ## 更新日志
 
@@ -113,3 +154,4 @@ net-monitor/
 |---|---|---|
 | 2026-10-19 | Eric | 建立仓库、`.gitignore`、`.gitattributes`、README 骨架 |
 | 2026-10-19 | Eric | 新增 OpenAPI 草案 v0.1 和离线预览页 `docs/api-docs.html` |
+| 2026-10-20 | Eric | 前端第一版（`public/`），含模拟后端；README 补充前后端约定和 WebSocket 推送格式 |
