@@ -131,6 +131,16 @@
     listChecks: function (id, limit) { return request('GET', '/targets/' + id + '/checks?limit=' + (limit || 50)); },
     // POST /targets/{id}/check
     checkNow: function (id) { return request('POST', '/targets/' + id + '/check'); },
+    // GET /test-settings/icmp — 读取 ICMP 模拟状态
+    getIcmpSimulation: function () {
+      return request('GET', '/test-settings/icmp');
+    },
+    // PUT /test-settings/icmp — 修改 ICMP 模拟状态
+    setIcmpSimulation: function (enabled) {
+      return request('PUT', '/test-settings/icmp', {
+        enabled: enabled
+      });
+    },
 
     connectLive: connectLive
   };

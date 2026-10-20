@@ -35,6 +35,8 @@
     authTab: 'login',
     authError: '',
     busy: false,
+    icmpSimulation: false,
+    icmpSimulationBusy: false,
     live: 'connecting',   // 实时连接状态
     pendingRender: false  // 弹窗打开期间收到推送，关闭后再刷新
   };
@@ -212,9 +214,41 @@
       '<section class="row-between"><div style="display:flex;flex-direction:column;gap:6px">' +
         '<span class="eyebrow">ICMP · TCP · HTTP 三层检测</span><h1 class="hero">网络状态总览</h1>' +
         '<p style="margin:0;color:var(--ink-2);max-width:560px">每 ' + INTERVAL + ' 秒自动检测一次，共 ' + ts.length + ' 个监控目标。故障出现时，系统会指出问题出在哪一层。点击卡片查看详情。</p></div>' +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap">' +
-          (ts.length ? '<button class="btn" type="button" data-action="check-all">' + I.refresh + '立即全部检测</button>' : '') +
-          '<button class="btn primary" type="button" data-action="add">' + I.plus + '添加目标</button></div></section>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">' +
+
+          '<button class="btn" type="button" data-action="toggle-icmp" ' +
+            'aria-pressed="' + state.icmpSimulation + '" ' +
+            (state.icmpSimulationBusy ? 'disabled ' : '') +
+            'style="display:flex;align-items:center;gap:10px">' +
+
+            '<span>模拟 ICMP 故障</span>' +
+
+            '<span style="' +
+              'display:inline-flex;align-items:center;' +
+              'width:42px;height:24px;padding:3px;' +
+              'border-radius:20px;' +
+              'background:' + (state.icmpSimulation ? '#A14A28' : '#AAA59C') + ';' +
+              'justify-content:' + (state.icmpSimulation ? 'flex-end' : 'flex-start') + ';' +
+              'transition:background .2s">' +
+
+              '<span style="' +
+                'width:18px;height:18px;' +
+                'border-radius:50%;background:white;' +
+                'box-shadow:0 1px 3px rgba(0,0,0,.2)">' +
+              '</span>' +
+
+            '</span>' +
+          '</button>' +
+
+          (ts.length
+            ? '<button class="btn" type="button" data-action="check-all">' +
+                I.refresh + '立即全部检测</button>'
+            : '') +
+
+          '<button class="btn primary" type="button" data-action="add">' +
+            I.plus + '添加目标</button>' +
+
+        '</div></section>' +
       alerts +
       '<section class="summary" aria-label="汇总">' +
         tile('在线目标', ok.length, '/ ' + ts.length, 'var(--green)') +
@@ -461,6 +495,14 @@
   async function loadDashboard() {
     try {
       var ts = await api.listTargets();
+      // 从后端同步 ICMP 故障模拟状态
+      try {
+        var simulation = await api.getIcmpSimulation();
+        state.icmpSimulation = simulation.enabled === true;
+      } catch (err) {
+        console.warn('无法读取 ICMP 模拟状态:', err);
+      }
+
       var lists = await Promise.all(ts.map(function (t) { return api.listChecks(t.id, SPARK); }));
       state.targets = ts;
       state.history = {};
@@ -557,6 +599,34 @@
 
     var action = el.dataset.action, id = Number(el.dataset.id);
     switch (action) {
+      case 'toggle-icmp': {
+        if (state.icmpSimulationBusy) return;
+
+        state.icmpSimulationBusy = true;
+        el.disabled = true;
+
+        try {
+          var result = await api.setIcmpSimulation(
+            !state.icmpSimulation
+          );
+
+          state.icmpSimulation = result.enabled;
+
+          toast(
+            result.enabled
+              ? 'ICMP 故障模拟已开启'
+              : 'ICMP 故障模拟已关闭'
+          );
+
+        } catch (err) {
+          handleError(err);
+        } finally {
+          state.icmpSimulationBusy = false;
+          render(true);
+        }
+
+        return;
+      }
       case 'overlay': if (e.target === el) closeModal(); return;
       case 'close': closeModal(); return;
       case 'logout': logout(); return;
