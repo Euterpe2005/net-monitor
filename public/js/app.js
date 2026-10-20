@@ -70,10 +70,19 @@
   var LAYER_NAME = { icmp: '网络层', tcp: '传输层', http: '应用层' };
   function diagOf(c) { return DIAG[c ? c.diagnosis : 'pending']; }
 
+  // 把后端返回的错误代码翻译成中文
+  var ERR_TEXT = {
+    timeout: '超时',
+    ECONNREFUSED: '连接被拒绝',
+    ECONNRESET: '连接被重置',
+    ETIMEDOUT: '连接超时',
+    ENOTFOUND: '域名无法解析',
+    EAI_AGAIN: '域名解析失败',
+    EHOSTUNREACH: '主机不可达',
+    ENETUNREACH: '网络不可达'
+  };
   function errText(e) {
-    if (e === 'timeout') return '超时';
-    if (e === 'ECONNREFUSED') return '连接被拒绝';
-    return e || '失败';
+    return ERR_TEXT[e] || e || '失败';
   }
   // 某一层结果的简短文字（卡片上用）
   function layerText(key, r, t) {
@@ -435,7 +444,7 @@
     var e = {};
     if (!v.name) e.name = '请填写名称';
     if (!v.host) e.host = '请填写主机名或 IP';
-    else if (/\s/.test(v.host)) e.host = '主机名不能包含空格';
+    else if (!/^[A-Za-z0-9.:\[\]][A-Za-z0-9.:\-\[\]]*$/.test(v.host)) e.host = '只能包含字母、数字、点、短横线和冒号，且不能以 - 开头';
     var p = Number(v.port);
     if (!v.port) e.port = '请填写端口';
     else if (!/^\d+$/.test(v.port) || p < 1 || p > 65535) e.port = '1–65535 之间的整数';
