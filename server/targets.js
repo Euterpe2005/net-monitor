@@ -10,6 +10,14 @@ const {
 
 const router = express.Router();
 
+// 添加或修改目标后，在后台立即检测一次，结果通过 WebSocket 推送给页面，
+// 这样不用等下一轮 30 秒的定时检测（见 README"前后端约定"第 5 条）。
+function checkInBackground(target) {
+  runCheck(target)
+    .then(broadcastCheck)
+    .catch(err => console.error(`[检测失败] ${target.name}: ${err.message}`));
+}
+
 // 所有目标管理接口都需要登录
 router.use(requireAuth);
 
@@ -64,6 +72,12 @@ function validateTarget(body) {
     return '主机地址需要 1–255 个字符';
   }
 
+  // 主机名只允许字母、数字、点、短横线和冒号（IPv6），并且不能以 - 开头。
+  // 主机名会作为参数传给 ping 命令，以 - 开头会被当成 ping 的选项。
+  if (!/^[A-Za-z0-9.:\[\]][A-Za-z0-9.:\-\[\]]*$/.test(body.host.trim())) {
+    return '主机地址只能包含字母、数字、点、短横线和冒号';
+  }
+
   if (!Number.isInteger(body.port) ||
       body.port < 1 || body.port > 65535) {
     return '端口必须是 1–65535 之间的整数';
@@ -99,7 +113,7 @@ function getId(req) {
 // GET /api/targets
 router.get('/', (req, res) => {
   const rows = db.prepare(
-    'SELECT * FROM targets ORDER BY id DESC'
+    'SELECT * FROM targets ORDER BY id'
   ).all();
 
   res.json(rows.map(formatTarget));
@@ -130,6 +144,7 @@ router.post('/', (req, res) => {
 
   broadcastTargetsChanged();
   res.status(201).json(formatTarget(row));
+  checkInBackground(row);
 });
 
 // GET /api/targets/:id
@@ -188,6 +203,7 @@ router.put('/:id', (req, res) => {
 
   broadcastTargetsChanged();
   res.json(formatTarget(updated));
+  checkInBackground(updated);
 });
 
 
@@ -278,13 +294,6 @@ router.post('/:id/check', async (req, res, next) => {
     return res.status(200).json(result);
     
   } catch (err) {
-    if (err.message.includes('当前开发版本') ||
-        err.message.includes('只允许')) {
-      return res.status(400).json({
-        error: err.message
-      });
-    }
-
     next(err);
   }
 });

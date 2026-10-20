@@ -41,13 +41,15 @@
     return [b, b * 1.1, b * 4];
   }
 
-  // 模拟故障的规则（方便演示）：
+  // 模拟故障的规则，和真实后端 + 本机测试服务（npm run demo）的表现一致：
   //   192.0.2.1（专门用于文档的测试地址）→ 网络层故障，ping 不通
-  //   localhost 的 8082 端口 → 传输层故障，端口没有服务
+  //   本机 8082 端口（没有服务）         → 传输层故障，连接被拒绝
+  //   本机 8083 端口（返回 500）         → 应用层故障
   function faultFor(t, time) {
     if (time < (t._faultAfter || 0)) return null;
     if (t.host === '192.0.2.1') return 'network';
     if (isLocal(t.host) && t.port === 8082) return 'transport';
+    if (isLocal(t.host) && t.port === 8083 && t.url) return 'application';
     return null;
   }
 
@@ -68,6 +70,7 @@
 
     // 应用层：HTTP 请求（TCP 不通或没填 url 就跳过）
     if (!t.url || c.tcp.status !== 'up') c.http = { status: 'skipped', latencyMs: null, error: null, statusCode: null };
+    else if (fault === 'application') c.http = { status: 'down', latencyMs: null, error: 'HTTP 500', statusCode: 500 };
     else c.http = { status: 'up', latencyMs: jitter(p[2], 0.2), error: null, statusCode: 200 };
 
     // 故障定位：从下往上，第一个失败的层就是故障层
@@ -130,6 +133,7 @@
     if (!b || typeof b !== 'object') return '请求内容必须是 JSON 对象';
     if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 50) return 'name 需要 1–50 个字符';
     if (typeof b.host !== 'string' || !b.host.trim() || b.host.length > 255) return 'host 需要 1–255 个字符';
+    if (!/^[A-Za-z0-9.:\[\]][A-Za-z0-9.:\-\[\]]*$/.test(b.host.trim())) return '主机地址只能包含字母、数字、点、短横线和冒号';
     if (typeof b.port !== 'number' || b.port % 1 !== 0 || b.port < 1 || b.port > 65535) return 'port 必须是 1–65535 的整数';
     if (b.url != null && typeof b.url !== 'string') return 'url 必须是字符串或 null';
     return null;

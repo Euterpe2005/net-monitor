@@ -23,14 +23,15 @@ async function checkAllTargets() {
       `开始自动检测，共 ${targets.length} 个目标`
     );
 
-    for (const target of targets) {
+    // 所有目标同时检测：一个目标超时（最多几秒）不会拖慢其他目标
+    await Promise.all(targets.map(async target => {
       try {
         // 避免删除目标后仍然执行检测
         const exists = db.prepare(
           'SELECT * FROM targets WHERE id = ?'
         ).get(target.id);
 
-        if (!exists) continue;
+        if (!exists) return;
 
         const result = await runCheck(exists);
 
@@ -44,7 +45,7 @@ async function checkAllTargets() {
           `[检测失败] ${target.name}: ${err.message}`
         );
       }
-    }
+    }));
   } finally {
     running = false;
   }
