@@ -16,7 +16,7 @@
 
 - 后端：Node.js / Express
 - 数据库：SQLite（已实现，持久化用户、监控目标和检测历史）
-- 前端：HTML / CSS / JavaScript（无框架）
+- 前端：HTML / CSS / JavaScript（无框架）；立体三层图用 Canvas 绘制，动画用 GSAP；白天 / 黑夜两套主题
 - 认证：注册 / 登录，JWT 令牌
 - 实时推送：WebSocket（检测完成后推送结果）
 - 接口文档：OpenAPI 3（`openapi.yaml`），用 Swagger UI 在 `/docs` 展示
@@ -38,9 +38,17 @@ net-monitor/
 │   ├── scheduler.js     每 30 秒自动检测
 │   ├── ws.js            WebSocket 实时推送
 │   └── demo-services.js 本机测试服务（制造真实故障，答辩演示用）
-├── public/              前端页面
+├── public/              前端页面（不需要 npm install）
+│   ├── index.html       页面入口
+│   ├── css/style.css    样式（白天 / 黑夜主题变量都在开头）
+│   ├── js/api.js        调用后端接口的唯一入口
+│   ├── js/app.js        页面逻辑：登录、总览、详情、弹窗、路由
+│   ├── js/scene.js      立体三层图（Canvas）
+│   ├── js/mock.js       模拟后端（不连后端时使用）
+│   └── vendor/          GSAP 和字体，全部本地加载，断网也能用
 └── docs/                演讲材料、原理整理
-    └── api-docs.html    接口文档离线预览
+    ├── api-docs.html    接口文档离线预览
+    └── screenshots/     界面截图
 ```
 
 ## 环境准备（第一次使用必读）
@@ -206,24 +214,34 @@ net-monitor/
 
 ### 前端面板（负责人：Eric）
 
-- 功能：登录 / 注册、监控面板（目标卡片、告警条、汇总数字）、目标详情（分层诊断、延迟趋势图、检测历史）、添加 / 编辑 / 删除目标、立即检测、实时更新
+![总览（白天）](docs/screenshots/overview-light.png)
+
+- 功能：
+  - **登录 / 注册**
+  - **总览**：立体三层图（自下而上：ICMP 网络层 → TCP 传输层 → HTTP 应用层）。每次检测是一个光点从底层往上穿，正常的穿过全部三层，故障的在失败那层撞出该层颜色的波纹；左侧是正常 / 断开数量、按层统计、故障卡片和"最近变化"
+  - **目标详情**：分层诊断、单目标立体图、延迟趋势图（故障时段按故障层上色，检测中断会标出来，悬停看数值）、检测历史
+  - 添加 / 编辑 / 删除目标、立即检测、WebSocket 实时更新、白天 / 黑夜主题切换、侧边栏收起
+- 每一层一种故障颜色，全站统一：网络层红、传输层橙、应用层品红（`style.css` 里的 `--l-icmp`、`--l-tcp`、`--l-http`）
 - 文件：
   - `public/index.html` — 页面入口
-  - `public/css/style.css` — 样式（玻璃质感，配色和字体变量都在文件开头）
+  - `public/css/style.css` — 样式；白天 / 黑夜两套主题变量都在文件开头，立体图用的颜色也在这里
   - `public/js/api.js` — 调用后端接口的唯一入口，每个函数对应 `openapi.yaml` 里的一个接口；负责 JWT 令牌和错误处理
-  - `public/js/app.js` — 页面逻辑：渲染、路由（`#/` 监控面板，`#/targets/5` 详情）、事件处理
+  - `public/js/app.js` — 页面逻辑：渲染、路由（`#/login` 登录、`#/` 总览、`#/targets/5` 详情、`#/docs` 接口文档）、弹窗、事件处理
+  - `public/js/scene.js` — 立体三层图，三种模式：总览全部目标、详情单个目标、登录页装饰
   - `public/js/mock.js` — 模拟后端，按 `openapi.yaml` 实现了全部 9 个接口，后端完成前用来单独测试前端
+  - `public/vendor/` — GSAP 动画库和字体（Inter Tight、Noto Sans SC 常用字子集），都在本地，答辩现场断网也不影响；来源和许可证见 `public/vendor/README.md`
 - 依赖：无（纯 HTML / CSS / JavaScript，没有框架，不需要 npm install）
 - 运行/测试：
   - 只有页面由后端提供时（端口 3000，`http://localhost:3000`）才连接真后端
   - 其他打开方式都自动进入模拟模式：双击 `public/index.html`、用 VS Code Live Server 打开（端口 5500）等
   - 网址加 `?mock` 可在 3000 端口也强制使用模拟模式；后端端口如果改了，修改 `api.js` 开头的 `BACKEND_PORT`
-  - 模拟模式里的故障演示：`localhost` 的 8082 端口 = 传输层故障；主机 `192.0.2.1` = 网络层故障
+  - 模拟模式里的故障演示：`localhost` 的 8082 端口 = 传输层故障；8083 端口 = 应用层故障；主机 `192.0.2.1` = 网络层故障
 - 安全：所有用户输入在显示前都经过转义（`esc()`），防止 XSS
 - 更新记录：
   - 2026-10-20 — 第一版完成，模拟模式下全部功能可用，待接入后端
   - 2026-10-20 — 与真实后端联调完成（hzj）
   - 2026-10-20 — 移除 ICMP 模拟开关；更多错误代码翻译成中文；主机名格式校验；模拟模式新增 8083 应用层故障，与本机测试服务一致
+  - 2026-10-22 — 第二版：立体三层图、每层一种故障颜色、白天 / 黑夜主题、侧边栏、新的详情页（趋势图标出检测中断、悬停看数值）、接口文档页；GSAP 和字体改为本地加载；已与真实后端和 WebSocket 联调
 
 ### 前后端约定（hzj 写后端时请看）
 
@@ -231,7 +249,7 @@ net-monitor/
 
 1. **静态页面**：后端把 `public/` 文件夹作为静态文件提供，访问 `http://localhost:3000/` 就打开 `public/index.html`
 2. **接口路径**：所有接口都在 `/api` 下（和 `openapi.yaml` 的 `servers` 一致），例如 `GET /api/targets`
-3. **接口文档**：`/docs` 显示 Swagger UI，读取仓库里的 `openapi.yaml`（顶栏"接口文档"链接到这里）
+3. **接口文档**：`/docs` 显示 Swagger UI，读取仓库里的 `openapi.yaml`（侧边栏"接口文档"页里的按钮链接到这里）
 4. **错误格式**：出错时返回 `{"error": "错误说明"}`，前端会直接把 `error` 显示给用户，所以请写成中文
 5. **添加 / 修改目标后立即检测一次**：接口先返回，检测在后台进行，几秒内通过 WebSocket 推送结果；在此之前卡片显示"等待检测"
 6. **检测历史顺序**：`GET /targets/{id}/checks` 返回最新的在前
@@ -259,3 +277,4 @@ net-monitor/
 | 2026-10-20 | hzj | 完成 Express 后端、SQLite、JWT、监控目标及检测历史接口、三层检测、30 秒自动检测和 WebSocket 联调 |
 | 2026-10-20 | hzj | 完成 ICMP 故障模拟开关（前端控件、API、后端状态管理及检测引擎联动），修复开发环境配置问题 |
 | 2026-10-20 | Eric | 审查 hzj 分支并修改：支持公网目标、ping 跨平台、移除 ICMP 模拟开关、新增本机测试服务和 `/docs` 页面、`.env.example` |
+| 2026-10-22 | Eric | 前端第二版（分支 `feat/frontend-v2`）：立体三层可视化、白天 / 黑夜主题、新详情页；GSAP 和字体本地化；README 更新 |
