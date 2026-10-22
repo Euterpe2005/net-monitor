@@ -111,10 +111,12 @@
       { name: 'GitHub', host: 'github.com', port: 443, url: 'https://github.com' },
       { name: '本机测试服务 A', host: 'localhost', port: 8081, url: 'http://localhost:8081' },
       { name: '本机测试服务 B', host: 'localhost', port: 8082, url: 'http://localhost:8082' },
+      { name: '本机测试服务 C', host: 'localhost', port: 8083, url: 'http://localhost:8083' },
       { name: '公共 DNS', host: '114.114.114.114', port: 53, url: null }
     ].forEach(function (o) {
       var t = addTarget(o, now - 2 * 3600 * 1000);
-      if (t.port === 8082) t._faultAfter = now - 2 * INTERVAL * 1000; // 测试服务 B 从 1 分钟前开始故障
+      if (t.port === 8082) t._faultAfter = now - 5 * INTERVAL * 1000; // 测试服务 B 从 2.5 分钟前开始故障
+      if (t.port === 8083) t._faultAfter = now - 2 * INTERVAL * 1000; // 测试服务 C 从 1 分钟前开始故障
       for (var i = 0; i < 30; i++) runCheck(t, start + i * INTERVAL * 1000);
     });
   })();
