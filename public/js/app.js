@@ -92,6 +92,13 @@
     if (k === 'tcp') return r.s === 'up' ? '连接 ' + t.port + ' 端口成功 · ' + r.ms + ' ms' : r.s === 'down' ? '连接 ' + t.port + ' 端口' + r.e + (r.code ? '（' + r.code + '）' : '') : '下层已失败，本次未检测';
     return r.s === 'up' ? 'GET 返回 ' + r.status + ' · ' + r.ms + ' ms' : r.s === 'down' ? (r.status ? 'GET 返回 ' + r.status : '请求' + r.e) : (t.url ? '下层已失败，本次未检测' : '没有配置 HTTP 检测地址');
   }
+  // 只在内容真的变了时才替换 DOM：实时推送很频繁，整块重建会让页面闪一下、打断悬停
+  function setHTML(el, html) {
+    if (!el || el.__html === html) return false;
+    el.innerHTML = html; el.__html = html;
+    return true;
+  }
+  function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
   function sceneList() { return state.targets.map(function (t) { return { id: t.id, name: t.name, url: t.url, latest: t.latest }; }); }
 
   function toast(msg) {
@@ -166,7 +173,7 @@
   function renderSide() {
     var side = document.getElementById('side'); if (!side) return;
     var r = state.route, ts = state.targets, bad = ts.filter(function (t) { return t.latest && t.latest.diag !== 'ok'; }).length;
-    side.innerHTML =
+    setHTML(side,
       '<div class="side-top"><span class="brand">' + I.logo + '<span class="txt">net-monitor</span></span>' +
         '<button class="icon-btn" type="button" data-action="collapse" aria-label="' + (state.collapsed ? '展开侧边栏' : '收起侧边栏') + '" aria-expanded="' + !state.collapsed + '" title="收起 / 展开">' + I.panel + '</button></div>' +
       '<button class="item new" type="button" data-action="add" title="添加目标"><span class="plus">' + I.plus + '</span><span class="txt">添加目标</span></button>' +
@@ -181,7 +188,7 @@
       }).join('') + '</nav>' +
       '<div class="side-foot"><span class="avatar" title="' + esc(state.user) + '">' + esc(String(state.user || '?').charAt(0).toUpperCase()) + '</span>' +
         '<span class="who"><b>' + esc(state.user) + '</b><span>' + (api.isMock ? '模拟模式' : '已登录') + '</span></span>' + themeBtn +
-        '<button class="icon-btn" type="button" data-action="logout" aria-label="退出登录" title="退出登录">' + I.out + '</button></div>';
+        '<button class="icon-btn" type="button" data-action="logout" aria-label="退出登录" title="退出登录">' + I.out + '</button></div>');
   }
   // 顶栏上的实时连接状态
   var LIVE_TEXT = { live: '实时', connecting: '正在连接…', offline: '实时连接已断开，每 30 秒刷新', mock: '模拟模式' };
@@ -190,7 +197,7 @@
     var ok = state.live === 'live' || state.live === 'mock';
     return '<span class="live"' + (ok ? '' : ' style="color:var(--l-icmp)"') + '><i' + (ok ? '' : ' style="background:var(--l-icmp);animation:none"') + '></i><span>' + LIVE_TEXT[state.live] + (t && ok ? ' · 最近检测 ' + hms(t) : '') + '</span></span>';
   }
-  function updateLive() { var el = document.getElementById('live'); if (el) el.innerHTML = liveHtml(); }
+  function updateLive() { setHTML(document.getElementById('live'), liveHtml()); }
 
   // ---------- 总览 ----------
   function renderDash(first) {
@@ -204,7 +211,7 @@
       scene = Scene(document.getElementById('scene'), { mode: 'overview', reserveLeft: function () { return getComputedStyle(document.getElementById('scene')).position === 'absolute' ? 400 : 0; }, reserveTop: 64 });
     } else updateLive();
     var info = document.getElementById('info');
-    if (!state.loaded) { info.className = 'info'; info.innerHTML = '<p class="sub" style="color:var(--muted)">正在加载监控目标…</p>'; return; }
+    if (!state.loaded) { info.className = 'info'; setHTML(info, '<p class="sub" style="color:var(--muted)">正在加载监控目标…</p>'); return; }
     scene.setTargets(sceneList());
     var btnAll = main.querySelector('[data-action="check-all"]'); if (btnAll) btnAll.hidden = !state.targets.length;
     var ts = state.targets;
@@ -212,8 +219,8 @@
     var okN = ts.filter(function (t) { return t.latest && t.latest.diag === 'ok'; }).length;
     if (!ts.length) {
       info.className = 'empty';
-      info.innerHTML = '<h2>还没有<br>监控目标</h2><p>添加第一个目标后，系统会立即对它做 ICMP、TCP、HTTP 三层检测，结果会出现在右边的三层图上。</p>' +
-        '<button class="btn primary lg" type="button" data-action="add">' + I.plus + '添加第一个目标</button>';
+      setHTML(info, '<h2>还没有<br>监控目标</h2><p>添加第一个目标后，系统会立即对它做 ICMP、TCP、HTTP 三层检测，结果会出现在右边的三层图上。</p>' +
+        '<button class="btn primary lg" type="button" data-action="add">' + I.plus + '添加第一个目标</button>');
     } else {
       info.className = 'info';
       var split = bad.length ? KEYS.map(function (k) {
@@ -230,9 +237,12 @@
           '<p>' + esc(explain(t, c)) + '</p>' +
           '<div class="meta"><span><strong>' + when(s.time) + '</strong>起</span><span><strong>' + s.count + (s.capped ? '+' : '') + '</strong>次连续失败</span><em>详情 →</em></div></a>';
       }).join('') : '<div class="calm"><b>没有需要处理的故障</b><p>每个目标的检测包都穿过了它要检测的每一层。</p></div>';
-      info.innerHTML = '<div class="intro"><p class="headline">' + head + '</p><div class="split">' + split + '</div></div>' +
-        '<div style="display:flex;flex-direction:column;gap:12px">' + cards + '</div>' +
-        '<div class="changes"><h2>最近变化</h2><ol>' + changes() + '</ol></div>';
+      // 拆成三块分别更新：一轮检测通常只有故障卡片上的次数变了，其他部分不用动
+      setHTML(info, '<div class="intro" id="i-intro"></div><div id="i-cards" style="display:flex;flex-direction:column;gap:12px"></div>' +
+        '<div class="changes"><h2>最近变化</h2><ol id="i-changes"></ol></div>');
+      setHTML(document.getElementById('i-intro'), '<p class="headline">' + head + '</p><div class="split">' + split + '</div>');
+      setHTML(document.getElementById('i-cards'), cards);
+      setHTML(document.getElementById('i-changes'), changes());
     }
     if (first) enter('#info > *', { delay: .1 });
   }
@@ -274,7 +284,7 @@
     }
     if (!t) return;
     var c = t.latest, k = faultKey(c), s = since(t), cs = hist(t);
-    document.getElementById('crumb-name').textContent = t.name;
+    setText(document.getElementById('crumb-name'), t.name);
     document.title = t.name + ' · net-monitor';
     updateLive();
     scene.setTargets([{ id: t.id, name: t.name, url: t.url, latest: c }]);
@@ -286,17 +296,18 @@
       return '<div class="stack-row ' + r.s + '"' + style + '><span class="p"><b' + (r.s === 'down' ? ' style="color:var(--l-' + x + ')"' : '') + '>' + x.toUpperCase() + '</b><small>' + LAYER[x] + '</small></span>' +
         '<span class="d">' + esc(layerDetail(t, c, x)) + '</span><span class="s"' + (r.s === 'down' ? ' style="color:var(--l-' + x + ')"' : '') + '>' + lab + '</span></div>';
     }).join('') : '';
-    document.getElementById('d-left').innerHTML =
+    setHTML(document.getElementById('d-left'),
       '<div class="d-title"><h1>' + esc(t.name) + '</h1><div class="addr">' + esc(t.host) + ' : ' + t.port + (t.url ? ' · ' + esc(t.url) : '') + ' · 添加于 ' + ymd(t.createdAt) + '</div>' +
-        '<div class="st">' + chip + (s ? '<span class="since">' + (s.capped ? '至少从 ' : '') + when(s.time) + ' 起，连续失败 ' + s.text + '</span>' : c ? '<span class="since">最近检测 <span data-ago="' + c.time + '">' + ago(c.time) + '</span></span>' : '') + '</div></div>' +
+        '<div class="st">' + chip + (s ? '<span class="since">' + (s.capped ? '至少从 ' : '') + when(s.time) + ' 起，连续失败 ' + s.text + '</span>' : c ? '<span class="since">最近检测 <span data-ago="' + c.time + '"></span></span>' : '') + '</div></div>' +
       '<div class="stack" aria-label="分层诊断，自上而下：应用层、传输层、网络层">' + rows + '</div>' +
-      '<p class="verdict"' + (k ? ' style="background:var(--l-' + k + '-bg)"' : '') + '><strong>结论：</strong>' + esc(explain(t, c)) + '</p>';
+      '<p class="verdict"' + (k ? ' style="background:var(--l-' + k + '-bg)"' : '') + '><strong>结论：</strong>' + esc(explain(t, c)) + '</p>');
+    tickAgo();
     var part = cs.slice(-state.range);
-    document.getElementById('trend-sub').textContent = '最近 ' + part.length + ' 次检测';
+    setText(document.getElementById('trend-sub'), '最近 ' + part.length + ' 次检测');
     drawChart(document.getElementById('chart'), part);
     var rev = cs.slice().reverse(), shown = rev.slice(0, state.rows);
-    document.getElementById('hist-sub').textContent = '最新的在前 · ' + shown.length + ' / ' + rev.length;
-    document.getElementById('hist').innerHTML = rev.length ? '<table><thead><tr><th scope="col">时间</th><th scope="col" class="num">ICMP 网络层</th><th scope="col" class="num">TCP 传输层</th><th scope="col" class="num">HTTP 应用层</th><th scope="col">诊断</th></tr></thead><tbody>' +
+    setText(document.getElementById('hist-sub'), '最新的在前 · ' + shown.length + ' / ' + rev.length);
+    setHTML(document.getElementById('hist'), rev.length ? '<table><thead><tr><th scope="col">时间</th><th scope="col" class="num">ICMP 网络层</th><th scope="col" class="num">TCP 传输层</th><th scope="col" class="num">HTTP 应用层</th><th scope="col">诊断</th></tr></thead><tbody>' +
       shown.map(function (h) {
         function cell(x) {
           var r = h[x], txt = r.s === 'up' ? (x === 'http' ? r.status + ' · ' : '') + r.ms + ' ms' : r.s === 'down' ? '失败 · ' + r.e : (x === 'http' && !t.url ? '未配置 URL' : '跳过');
@@ -306,7 +317,7 @@
         return '<tr><td>' + when(h.time) + '</td>' + cell('icmp') + cell('tcp') + cell('http') + '<td>' + (hk ? '<span class="chip" style="background:var(--l-' + hk + '-bg);color:var(--l-' + hk + ')">' + DIAG[h.diag] + '</span>' : '<span class="chip ok">正常</span>') + '</td></tr>';
       }).join('') + '</tbody></table>' +
       (rev.length > shown.length ? '<button class="btn more" type="button" data-action="more">再显示 20 条</button>' : '')
-      : '<p style="color:var(--muted);margin:0">还没有检测记录</p>';
+      : '<p style="color:var(--muted);margin:0">还没有检测记录</p>');
     if (first) enter('#d-left > *, .detail > .card', { delay: .05 });
   }
 
@@ -315,7 +326,7 @@
   function drawChart(el, cs) {
     if (!el) return;
     var Wd = el.clientWidth || 800, Hd = 260, X0 = 56, X1 = Wd - 12, Y0 = 228, Y1 = 14, N = cs.length;
-    if (N < 2) { el.innerHTML = '<p style="color:var(--muted);padding:40px 0;text-align:center;margin:0">至少需要两次检测才能画出趋势</p>'; return; }
+    if (N < 2) { setHTML(el, '<p style="color:var(--muted);padding:40px 0;text-align:center;margin:0">至少需要两次检测才能画出趋势</p>'); return; }
     var vals = []; cs.forEach(function (c) { KEYS.forEach(function (k) { if (c[k].s === 'up') vals.push(c[k].ms); }); });
     var YM = niceMax(Math.max.apply(null, vals.concat([1])) * 1.1), step = (X1 - X0) / (N - 1);
     function px(i) { return X0 + i * step; } function py(v) { return Y0 - v / YM * (Y0 - Y1); }
@@ -354,7 +365,7 @@
     });
     o += '<line class="hair" x1="0" x2="0" y1="' + Y1 + '" y2="' + Y0 + '" stroke="var(--text)" stroke-opacity=".25" visibility="hidden"/><g class="hdots"></g>' +
          '<rect class="hit" x="' + X0 + '" y="' + Y1 + '" width="' + (X1 - X0) + '" height="' + (Y0 - Y1) + '" fill="transparent"/></svg><div class="tip"></div>';
-    el.innerHTML = o;
+    if (!setHTML(el, o)) return;   // 和上次画的一样：保留原来的图和悬停事件
     var hit = el.querySelector('.hit'), tip = el.querySelector('.tip'), hair = el.querySelector('.hair'), dots = el.querySelector('.hdots');
     hit.addEventListener('mousemove', function (e) {
       var r = el.getBoundingClientRect(), x = (e.clientX - r.left) * (Wd / r.width), i = Math.max(0, Math.min(N - 1, Math.round((x - X0) / step))), c = cs[i], xx = px(i);
@@ -483,8 +494,14 @@
     if (!t.latest || c.time >= t.latest.time) t.latest = c;
     return true;
   }
-  // 弹窗打开时不打断用户，等关闭后再刷新
+  // 一轮检测会在零点几秒内连续推送每个目标的结果，合并成一次刷新
+  var refreshTimer = null;
   function refreshView() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refreshNow, 80);
+  }
+  // 弹窗打开时不打断用户，等关闭后再刷新
+  function refreshNow() {
     if (dlg.open) { state.pendingRender = true; return; }
     renderSide();
     if (state.route.view === 'dash') renderDash(false);
@@ -648,8 +665,9 @@
   document.addEventListener('mouseover', function (e) { hoverTarget(e, true); });
   document.addEventListener('mouseout', function (e) { hoverTarget(e, false); });
 
-  // 每秒更新"xx 秒前"
-  setInterval(function () { document.querySelectorAll('[data-ago]').forEach(function (s) { s.textContent = ago(+s.dataset.ago); }); }, 1000);
+  // "xx 秒前"不写进 HTML（否则每秒都不一样，setHTML 就没法判断内容有没有变），由这里填写并每秒更新
+  function tickAgo() { document.querySelectorAll('[data-ago]').forEach(function (s) { s.textContent = ago(+s.dataset.ago); }); }
+  setInterval(tickAgo, 1000);
 
   // ============ 8. 路由 ============
   //   没登录时一律显示登录页
